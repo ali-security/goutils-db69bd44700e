@@ -1,0 +1,45 @@
+name: seal-build
+
+# Build-and-pack only: the test suite runs on Travis (.travis.yml).
+on:
+  workflow_dispatch: {}
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+          cache: true
+          cache-dependency-path: src/.github/seal-modzip/go.sum
+
+      - name: Compile the package
+        working-directory: src
+        env:
+          GO111MODULE: 'off'
+        run: go build -v .
+
+      - name: Build the module-zip helper
+        working-directory: src/.github/seal-modzip
+        run: go build -o "$RUNNER_TEMP/seal-modzip" .
+
+      - name: Pack the module zip
+        run: |
+          # The upstream tree ships no .github; drop the build scaffolding added here
+          # so the zip keeps the public member set.
+          rm -rf src/.github
+          mkdir -p out
+          "$RUNNER_TEMP/seal-modzip" github.com/Masterminds/goutils v1.1.0 src out/v1.1.0.zip
+          unzip -l out/v1.1.0.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: module-zip
+          path: out/v1.1.0.zip
+          if-no-files-found: error

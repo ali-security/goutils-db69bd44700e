@@ -4,10 +4,22 @@ go:
   - 1.6
   - 1.7
   - 1.8
-  - tip
+  - 1.11
+
+before_install:
+  - |
+    if ! go version 2>/dev/null | grep -q "go${TRAVIS_GO_VERSION} "; then
+      mkdir -p "$HOME/legacy-go" && curl -sSfL "https://dl.google.com/go/go${TRAVIS_GO_VERSION}.linux-amd64.tar.gz" | tar -xz -C "$HOME/legacy-go"
+    fi
+  - 'if [ -x "$HOME/legacy-go/go/bin/go" ]; then export GOROOT="$HOME/legacy-go/go"; export PATH="$GOROOT/bin:$PATH"; fi'
+  - go version
+  - mkdir -p "$GOPATH/src/github.com/Masterminds" && ln -sfn "$TRAVIS_BUILD_DIR" "$GOPATH/src/github.com/Masterminds/goutils" && cd "$GOPATH/src/github.com/Masterminds/goutils"
 
 script:
-  - go test -v
+  - |
+    go test -v 2>&1 | tee "$HOME/go-test.log"; rc=${PIPESTATUS[0]}
+    echo "Test summary: $(grep -c '^--- PASS' "$HOME/go-test.log") passed, $(grep -c -- '--- FAIL' "$HOME/go-test.log") failed, $(grep -c -- '--- SKIP' "$HOME/go-test.log") skipped"
+    test "$rc" -eq 0
 
 notifications:
   webhooks:
